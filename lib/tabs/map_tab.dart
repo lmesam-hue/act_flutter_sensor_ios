@@ -19,13 +19,11 @@ class MapTab extends StatefulWidget {
   const MapTab({
     super.key,
     required this.isDark,
-    required this.onToggleTheme,
     this.onLocationChanged,
     this.onFollowChanged,
   });
 
   final bool isDark;
-  final VoidCallback onToggleTheme;
   final ValueChanged<LatLng?>? onLocationChanged;
   final ValueChanged<bool>? onFollowChanged;
 
@@ -361,116 +359,92 @@ class MapTabState extends State<MapTab> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: GlassContainer(
-                            shape: const LiquidRoundedSuperellipse(
-                              borderRadius: 28,
+                    GlassContainer(
+                      shape: const LiquidRoundedSuperellipse(
+                        borderRadius: 28,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: 0.16),
+                              shape: BoxShape.circle,
                             ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 34,
-                                  height: 34,
-                                  decoration: BoxDecoration(
-                                    color: accent.withValues(alpha: 0.16),
-                                    shape: BoxShape.circle,
+                            child: _gpsState == _GpsUiState.searching
+                                ? Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: CupertinoActivityIndicator(
+                                      radius: 8,
+                                      color: accent,
+                                    ),
+                                  )
+                                : Icon(
+                                    _gpsState == _GpsUiState.warning
+                                        ? CupertinoIcons.location_slash_fill
+                                        : CupertinoIcons.location_fill,
+                                    size: 17,
+                                    color: accent,
                                   ),
-                                  child: _gpsState == _GpsUiState.searching
-                                      ? Padding(
-                                          padding: const EdgeInsets.all(8),
-                                          child: CupertinoActivityIndicator(
-                                            radius: 8,
-                                            color: accent,
-                                          ),
-                                        )
-                                      : Icon(
-                                          _gpsState == _GpsUiState.warning
-                                              ? CupertinoIcons.location_slash_fill
-                                              : CupertinoIcons.location_fill,
-                                          size: 17,
-                                          color: accent,
-                                        ),
-                                ),
-                                const SizedBox(width: 11),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Container(
-                                            width: 7,
-                                            height: 7,
-                                            decoration: BoxDecoration(
-                                              color: _gpsState == _GpsUiState.active
-                                                  ? gpsLive
-                                                  : accent,
-                                              shape: BoxShape.circle,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Flexible(
-                                            child: Text(
-                                              displayTitle,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                                letterSpacing: 0.2,
-                                                color: secondaryText,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 7,
+                                      height: 7,
+                                      decoration: BoxDecoration(
+                                        color: _gpsState == _GpsUiState.active
+                                            ? gpsLive
+                                            : accent,
+                                        shape: BoxShape.circle,
                                       ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        displaySubtitle,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        displayTitle,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: primaryText,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          letterSpacing: 0.2,
+                                          color: secondaryText,
                                         ),
                                       ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  displaySubtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: primaryText,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
                                     ],
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        GlassIconButton(
-                          icon: Icon(
-                            isDark
-                                ? CupertinoIcons.sun_max_fill
-                                : CupertinoIcons.moon_stars_fill,
-                            color: primaryText,
-                          ),
-                          size: 52,
-                          iconSize: 21,
-                          semanticLabel: isDark
-                              ? 'Cambiar a mapa claro'
-                              : 'Cambiar a mapa oscuro',
-                          onPressed: () {
-                            HapticFeedback.selectionClick();
-                            widget.onToggleTheme();
-                          },
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     if (_gpsState == _GpsUiState.warning) ...[
                       const SizedBox(height: 10),

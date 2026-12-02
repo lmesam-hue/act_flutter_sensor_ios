@@ -5,7 +5,7 @@ Adaptación a **iOS (iPhone 17 Pro Max)** del proyecto base [`carloscastrox/act_
 ## Funcionalidades
 - **Mapa en Tiempo Real (`MapTab`)**:
   - OpenStreetMap 100% gratuito (`flutter_map` + `latlong2`, sin API keys).
-  - Rastreo GPS continuo con `geolocator`, indicador de precisión (`±m`) y toggle claro/oscuro (`darkModeTileBuilder`).
+  - Rastreo GPS continuo con `geolocator`, indicador de precisión (`±m`) y adaptación automática al modo claro/oscuro del sistema (`darkModeTileBuilder`).
   - HUD flotante Liquid Glass respetando Dynamic Island / Safe Area y botón flotante separado para recentrar el GPS.
   - Manejo de permisos con acceso directo a *Ajustes* (`Geolocator.openAppSettings()`).
 - **Cámara (`CameraTab`)**:

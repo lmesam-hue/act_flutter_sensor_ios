@@ -8,16 +8,9 @@ import '../tabs/map_tab.dart';
 import '../theme/app_theme.dart';
 
 /// Root two-tab navigation shell using iOS 26 Liquid Glass [GlassScaffold]
-/// and floating [GlassTabBar.bottom] with Warm Earthy accents.
+/// and floating [GlassTabBar.bottom] synchronized with system brightness.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({
-    super.key,
-    required this.isDark,
-    required this.onToggleTheme,
-  });
-
-  final bool isDark;
-  final VoidCallback onToggleTheme;
+  const HomeScreen({super.key});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -33,8 +26,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isSystemDark =
+        MediaQuery.platformBrightnessOf(context) == Brightness.dark;
     final isMapTab = _selectedIndex == 0;
-    final effectiveDark = isMapTab ? widget.isDark : true;
+    final effectiveDark = isMapTab ? isSystemDark : true;
     final glassSettings = AppTheme.glassSettings(effectiveDark);
     final accent = AppTheme.accent(effectiveDark);
 
@@ -52,8 +47,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           MapTab(
             key: _mapKey,
-            isDark: widget.isDark,
-            onToggleTheme: widget.onToggleTheme,
+            isDark: isSystemDark,
             onLocationChanged: (coords) => _latestCoords = coords,
             onFollowChanged: (follow) {
               if (mounted) {

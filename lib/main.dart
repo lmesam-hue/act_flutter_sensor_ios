@@ -17,47 +17,35 @@ Future<void> main() async {
   );
 }
 
-class SensorGlassApp extends StatefulWidget {
+class SensorGlassApp extends StatelessWidget {
   const SensorGlassApp({super.key});
 
   @override
-  State<SensorGlassApp> createState() => _SensorGlassAppState();
-}
-
-class _SensorGlassAppState extends State<SensorGlassApp> {
-  Brightness? _brightnessOverride;
-
-  void _toggleTheme(Brightness currentBrightness) {
-    setState(() {
-      _brightnessOverride = currentBrightness == Brightness.dark
-          ? Brightness.light
-          : Brightness.dark;
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final platformBrightness = MediaQuery.platformBrightnessOf(context);
-    final effectiveBrightness = _brightnessOverride ?? platformBrightness;
-    final isDark = effectiveBrightness == Brightness.dark;
-
     return CupertinoApp(
       debugShowCheckedModeBanner: false,
       title: 'Sensor Glass',
       theme: CupertinoThemeData(
-        brightness: effectiveBrightness,
-        primaryColor: AppTheme.accent(isDark),
-        scaffoldBackgroundColor:
-            isDark ? AppTheme.espressoCanvas : AppTheme.sandCanvas,
+        primaryColor: AppTheme.accent(false),
+        scaffoldBackgroundColor: AppTheme.sandCanvas,
       ),
-      builder: (context, child) => GlassTheme(
-        data: GlassThemeData.ios26(brightness: effectiveBrightness),
-        child: child ?? const SizedBox.shrink(),
-      ),
-      home: HomeScreen(
-        isDark: isDark,
-        onToggleTheme: () => _toggleTheme(effectiveBrightness),
-      ),
+      builder: (context, child) {
+        final brightness = MediaQuery.platformBrightnessOf(context);
+        final isDark = brightness == Brightness.dark;
+        return CupertinoTheme(
+          data: CupertinoThemeData(
+            brightness: brightness,
+            primaryColor: AppTheme.accent(isDark),
+            scaffoldBackgroundColor:
+                isDark ? AppTheme.espressoCanvas : AppTheme.sandCanvas,
+          ),
+          child: GlassTheme(
+            data: GlassThemeData.ios26(brightness: brightness),
+            child: child ?? const SizedBox.shrink(),
+          ),
+        );
+      },
+      home: const HomeScreen(),
     );
   }
 }
