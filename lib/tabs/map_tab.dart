@@ -10,7 +10,8 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../theme/app_theme.dart';
 
-/// Real-time OpenStreetMap + GPS tracking tab styled for iOS 26 Liquid Glass.
+/// Real-time OpenStreetMap + GPS tracking tab styled with Warm Earthy iOS 26
+/// Liquid Glass aesthetics.
 class MapTab extends StatefulWidget {
   const MapTab({
     super.key,
@@ -172,6 +173,8 @@ class MapTabState extends State<MapTab> {
     final glassSettings = AppTheme.glassSettings(isDark);
     final primaryText = AppTheme.primaryText(isDark);
     final secondaryText = AppTheme.secondaryText(isDark);
+    final accent = AppTheme.accent(isDark);
+    final gpsLive = AppTheme.gpsLive(isDark);
 
     if (_currentPosition == null) {
       return Container(
@@ -180,8 +183,8 @@ class MapTabState extends State<MapTab> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: isDark
-                ? const [Color(0xFF0A1424), Color(0xFF060B14)]
-                : const [Color(0xFFE7F0F8), Color(0xFFF6FAFD)],
+                ? const [Color(0xFF1F1915), Color(0xFF100D0B)]
+                : const [Color(0xFFF6F1E8), Color(0xFFE9E0D3)],
           ),
         ),
         child: SafeArea(
@@ -197,12 +200,12 @@ class MapTabState extends State<MapTab> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (_isLoading)
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 16),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
                           child: GlassProgressIndicator.circular(
                             size: 36,
                             strokeWidth: 3,
-                            color: AppTheme.iosBlue,
+                            color: accent,
                           ),
                         )
                       else
@@ -211,13 +214,13 @@ class MapTabState extends State<MapTab> {
                           height: 56,
                           margin: const EdgeInsets.only(bottom: 14),
                           decoration: BoxDecoration(
-                            color: AppTheme.iosBlue.withValues(alpha: 0.14),
+                            color: accent.withValues(alpha: 0.14),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             CupertinoIcons.location_slash_fill,
                             size: 26,
-                            color: AppTheme.iosBlue,
+                            color: accent,
                           ),
                         ),
                       Text(
@@ -276,7 +279,7 @@ class MapTabState extends State<MapTab> {
                               borderRadius: 23,
                             ),
                             style: GlassButtonStyle.prominent,
-                            tintColor: AppTheme.iosBlue,
+                            tintColor: accent,
                             label: 'Reintentar',
                             onTap: () {
                               HapticFeedback.selectionClick();
@@ -314,36 +317,44 @@ class MapTabState extends State<MapTab> {
       fit: StackFit.expand,
       children: [
         ColoredBox(
-          color: isDark ? AppTheme.mapDarkCanvas : AppTheme.mapLightCanvas,
-          child: FlutterMap(
-            mapController: _mapController,
-            options: MapOptions(
-              initialCenter: _currentPosition!,
-              initialZoom: 17.0,
-              onPositionChanged: (position, hasGesture) {
-                if (hasGesture && _followUser) {
-                  setState(() => _followUser = false);
-                  widget.onFollowChanged?.call(false);
-                }
-              },
-            ),
-            children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.gabrielmesa.actfluttersensor',
-                tileBuilder: isDark ? darkModeTileBuilder : null,
-              ),
-              MarkerLayer(
-                markers: [
-                  Marker(
-                    point: _currentPosition!,
-                    width: 68,
-                    height: 68,
-                    child: const _IosLocationBeacon(),
+          color: isDark ? AppTheme.espressoCanvas : AppTheme.sandCanvas,
+          child: ColorFiltered(
+            colorFilter: isDark
+                ? const ColorFilter.mode(Color(0x16B87B4B), BlendMode.screen)
+                : const ColorFilter.mode(
+                    Color(0x14D8B98E),
+                    BlendMode.multiply,
                   ),
-                ],
+            child: FlutterMap(
+              mapController: _mapController,
+              options: MapOptions(
+                initialCenter: _currentPosition!,
+                initialZoom: 17.0,
+                onPositionChanged: (position, hasGesture) {
+                  if (hasGesture && _followUser) {
+                    setState(() => _followUser = false);
+                    widget.onFollowChanged?.call(false);
+                  }
+                },
               ),
-            ],
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.gabrielmesa.actfluttersensor',
+                  tileBuilder: isDark ? darkModeTileBuilder : null,
+                ),
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: _currentPosition!,
+                      width: 68,
+                      height: 68,
+                      child: _EarthLocationBeacon(accentColor: accent),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
         Positioned(
@@ -373,17 +384,13 @@ class MapTabState extends State<MapTab> {
                               width: 34,
                               height: 34,
                               decoration: BoxDecoration(
-                                color: AppTheme.sensorTeal.withValues(
-                                  alpha: 0.18,
-                                ),
+                                color: accent.withValues(alpha: 0.16),
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
                                 CupertinoIcons.location_fill,
                                 size: 17,
-                                color: isDark
-                                    ? const Color(0xFF2DD4BF)
-                                    : const Color(0xFF0F766E),
+                                color: accent,
                               ),
                             ),
                             const SizedBox(width: 11),
@@ -397,8 +404,8 @@ class MapTabState extends State<MapTab> {
                                       Container(
                                         width: 7,
                                         height: 7,
-                                        decoration: const BoxDecoration(
-                                          color: AppTheme.gpsLive,
+                                        decoration: BoxDecoration(
+                                          color: gpsLive,
                                           shape: BoxShape.circle,
                                         ),
                                       ),
@@ -469,8 +476,10 @@ class MapTabState extends State<MapTab> {
   }
 }
 
-class _IosLocationBeacon extends StatelessWidget {
-  const _IosLocationBeacon();
+class _EarthLocationBeacon extends StatelessWidget {
+  const _EarthLocationBeacon({required this.accentColor});
+
+  final Color accentColor;
 
   @override
   Widget build(BuildContext context) {
@@ -482,9 +491,9 @@ class _IosLocationBeacon extends StatelessWidget {
           height: 64,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: AppTheme.iosBlue.withValues(alpha: 0.16),
+            color: accentColor.withValues(alpha: 0.18),
             border: Border.all(
-              color: AppTheme.iosBlue.withValues(alpha: 0.35),
+              color: accentColor.withValues(alpha: 0.38),
               width: 1.5,
             ),
           ),
@@ -494,14 +503,14 @@ class _IosLocationBeacon extends StatelessWidget {
           height: 24,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: AppTheme.iosBlue,
+            color: accentColor,
             border: Border.all(
-              color: CupertinoColors.white,
+              color: const Color(0xFFFAF6F0),
               width: 3.5,
             ),
             boxShadow: [
               BoxShadow(
-                color: AppTheme.iosBlue.withValues(alpha: 0.45),
+                color: accentColor.withValues(alpha: 0.42),
                 blurRadius: 12,
                 offset: const Offset(0, 3),
               ),

@@ -11,8 +11,8 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../theme/app_theme.dart';
 import '../widgets/photo_preview_sheet.dart';
 
-/// Edge-to-edge camera viewfinder tab with iOS 26 Liquid Glass controls,
-/// zoom lens presets, camera switching, and quick photo preview modal.
+/// Edge-to-edge camera viewfinder tab with Warm Earthy iOS 26 Liquid Glass
+/// controls, zoom presets, camera switching, and quick photo preview modal.
 class CameraTab extends StatefulWidget {
   const CameraTab({
     super.key,
@@ -174,7 +174,6 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
         return;
       }
 
-      // Prefer back camera initially when available
       final backIdx = _cameras.indexWhere(
         (c) => c.lensDirection == CameraLensDirection.back,
       );
@@ -305,6 +304,9 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final darkGlass = AppTheme.glassSettings(true);
+    const accent = AppTheme.terracottaDark;
+    const warmIvory = Color(0xFFF7F3EC);
+    const warmMuted = Color(0xFFB8ACA0);
 
     if (!_isCameraInitialized || _controller == null) {
       return Container(
@@ -313,9 +315,9 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFF0A1426),
-              Color(0xFF101C31),
-              Color(0xFF070B13),
+              Color(0xFF211B16),
+              Color(0xFF15110E),
+              Color(0xFF0C0A08),
             ],
           ),
         ),
@@ -337,7 +339,7 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
                           child: GlassProgressIndicator.circular(
                             size: 38,
                             strokeWidth: 3,
-                            color: AppTheme.iosBlue,
+                            color: accent,
                           ),
                         )
                       else
@@ -347,26 +349,26 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
                           margin: const EdgeInsets.only(bottom: 16),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: CupertinoColors.white.withValues(alpha: 0.09),
+                            color: accent.withValues(alpha: 0.16),
                             border: Border.all(
-                              color: CupertinoColors.white.withValues(
-                                alpha: 0.18,
-                              ),
+                              color: accent.withValues(alpha: 0.34),
                             ),
                           ),
                           child: const Icon(
                             CupertinoIcons.camera_fill,
                             size: 30,
-                            color: CupertinoColors.white,
+                            color: warmIvory,
                           ),
                         ),
                       Text(
-                        _isInitializing ? 'Preparando cámara...' : 'Visor de Cámara',
+                        _isInitializing
+                            ? 'Preparando cámara...'
+                            : 'Visor de Cámara',
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -0.3,
-                          color: CupertinoColors.white,
+                          color: warmIvory,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -376,7 +378,7 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
                         style: const TextStyle(
                           fontSize: 14,
                           height: 1.4,
-                          color: Color(0xFFB0BED0),
+                          color: warmMuted,
                         ),
                       ),
                       if (!_isInitializing) ...[
@@ -405,7 +407,7 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
                                     style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w600,
-                                      color: CupertinoColors.white,
+                                      color: warmIvory,
                                     ),
                                   ),
                                 ),
@@ -416,7 +418,7 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
                                 borderRadius: 24,
                               ),
                               style: GlassButtonStyle.prominent,
-                              tintColor: AppTheme.iosBlue,
+                              tintColor: accent,
                               label: 'Activar Cámara',
                               onTap: _startCamera,
                               child: const Padding(
@@ -428,7 +430,7 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
                                     Icon(
                                       CupertinoIcons.camera_fill,
                                       size: 18,
-                                      color: CupertinoColors.white,
+                                      color: warmIvory,
                                     ),
                                     SizedBox(width: 8),
                                     Text(
@@ -436,7 +438,7 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
                                       style: TextStyle(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w600,
-                                        color: CupertinoColors.white,
+                                        color: warmIvory,
                                       ),
                                     ),
                                   ],
@@ -458,20 +460,16 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
 
     final controller = _controller!;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final zoomText = '${_currentZoom.toStringAsFixed(_currentZoom == _currentZoom.roundToDouble() ? 0 : 1)}x';
+    final zoomText =
+        '${_currentZoom.toStringAsFixed(_currentZoom == _currentZoom.roundToDouble() ? 0 : 1)}x';
 
     return ColoredBox(
-      color: CupertinoColors.black,
+      color: AppTheme.espressoCanvas,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Edge-to-edge viewfinder
           _EdgeToEdgeCameraPreview(controller: controller),
-
-          // Subtle rule-of-thirds photography grid
           const IgnorePointer(child: _ViewfinderGrid()),
-
-          // Top HUD (Camera status pill + Power off button)
           Positioned(
             top: 0,
             left: 16,
@@ -500,7 +498,7 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
                               width: 8,
                               height: 8,
                               decoration: const BoxDecoration(
-                                color: AppTheme.gpsLive,
+                                color: AppTheme.sageDark,
                                 shape: BoxShape.circle,
                               ),
                             ),
@@ -510,7 +508,7 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: CupertinoColors.white,
+                                color: warmIvory,
                               ),
                             ),
                           ],
@@ -519,7 +517,7 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
                       GlassIconButton(
                         icon: const Icon(
                           CupertinoIcons.power,
-                          color: AppTheme.dangerRed,
+                          color: AppTheme.rustDangerDark,
                         ),
                         size: 48,
                         iconSize: 21,
@@ -532,8 +530,6 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
               ),
             ),
           ),
-
-          // Bottom Camera Dock (Zoom segmented control + Shutter row)
           Positioned(
             left: 20,
             right: 20,
@@ -553,12 +549,12 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
                         selectedTextStyle: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: CupertinoColors.white,
+                          color: warmIvory,
                         ),
                         unselectedTextStyle: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFFD1D9E6),
+                          color: warmMuted,
                         ),
                         segments: _zoomPresets
                             .map(
@@ -576,7 +572,6 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // Last captured photo preview button
                       GestureDetector(
                         onTap: _openLastPhoto,
                         child: _lastPhotoBytes != null
@@ -586,9 +581,7 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: CupertinoColors.white.withValues(
-                                      alpha: 0.75,
-                                    ),
+                                    color: warmIvory.withValues(alpha: 0.78),
                                     width: 2,
                                   ),
                                 ),
@@ -602,7 +595,7 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
                             : GlassIconButton(
                                 icon: const Icon(
                                   CupertinoIcons.photo,
-                                  color: CupertinoColors.white,
+                                  color: warmIvory,
                                 ),
                                 size: 52,
                                 iconSize: 22,
@@ -611,19 +604,15 @@ class CameraTabState extends State<CameraTab> with WidgetsBindingObserver {
                               ),
                       ),
                       const SizedBox(width: 40),
-
-                      // Concentric iOS Shutter Button
                       _ShutterButton(
                         isCapturing: _isCapturing,
                         onTap: _capturePhoto,
                       ),
                       const SizedBox(width: 40),
-
-                      // Flip / Switch Camera Button
                       GlassIconButton(
                         icon: const Icon(
                           CupertinoIcons.arrow_2_circlepath,
-                          color: CupertinoColors.white,
+                          color: warmIvory,
                         ),
                         size: 52,
                         iconSize: 22,
@@ -699,7 +688,7 @@ class _GridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0x1CFFFFFF)
+      ..color = const Color(0x1CF7F3EC)
       ..strokeWidth = 0.8;
 
     for (final fraction in const [1 / 3, 2 / 3]) {
@@ -752,9 +741,9 @@ class _ShutterButtonState extends State<_ShutterButton> {
             padding: const EdgeInsets.all(4.5),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: CupertinoColors.white.withValues(alpha: 0.16),
+              color: const Color(0xFFF7F3EC).withValues(alpha: 0.16),
               border: Border.all(
-                color: CupertinoColors.white.withValues(alpha: 0.92),
+                color: const Color(0xFFF7F3EC).withValues(alpha: 0.92),
                 width: 3.5,
               ),
               boxShadow: [
@@ -769,13 +758,13 @@ class _ShutterButtonState extends State<_ShutterButton> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: widget.isCapturing
-                    ? const Color(0xFFD1D5DB)
-                    : CupertinoColors.white,
+                    ? const Color(0xFFD6CEC3)
+                    : const Color(0xFFF7F3EC),
               ),
               child: widget.isCapturing
                   ? const Center(
                       child: CupertinoActivityIndicator(
-                        color: CupertinoColors.black,
+                        color: Color(0xFF1C1714),
                       ),
                     )
                   : null,

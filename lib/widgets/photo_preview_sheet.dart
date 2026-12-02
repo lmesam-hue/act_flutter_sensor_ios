@@ -132,6 +132,8 @@ class _PhotoPreviewSheetState extends State<PhotoPreviewSheet> {
     final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final primaryText = AppTheme.primaryText(isDark);
     final secondaryText = AppTheme.secondaryText(isDark);
+    final accent = AppTheme.accent(isDark);
+    final savedColor = AppTheme.gpsLive(isDark);
     final maxPhotoHeight = MediaQuery.sizeOf(context).height * 0.42;
 
     return SafeArea(
@@ -213,7 +215,7 @@ class _PhotoPreviewSheetState extends State<PhotoPreviewSheet> {
                                 width: 7,
                                 height: 7,
                                 decoration: const BoxDecoration(
-                                  color: AppTheme.gpsLive,
+                                  color: AppTheme.sageDark,
                                   shape: BoxShape.circle,
                                 ),
                               ),
@@ -224,7 +226,7 @@ class _PhotoPreviewSheetState extends State<PhotoPreviewSheet> {
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: CupertinoColors.white,
+                                  color: Color(0xFFF7F3EC),
                                   fontFeatures: [FontFeature.tabularFigures()],
                                 ),
                               ),
@@ -242,10 +244,10 @@ class _PhotoPreviewSheetState extends State<PhotoPreviewSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     CupertinoIcons.doc_text_fill,
                     size: 18,
-                    color: AppTheme.iosBlue,
+                    color: accent,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -307,7 +309,7 @@ class _PhotoPreviewSheetState extends State<PhotoPreviewSheet> {
                     height: 50,
                     shape: const LiquidRoundedSuperellipse(borderRadius: 25),
                     style: GlassButtonStyle.prominent,
-                    tintColor: _saved ? AppTheme.gpsLive : AppTheme.iosBlue,
+                    tintColor: _saved ? savedColor : accent,
                     label: _saved ? 'Guardada en Fotos' : 'Guardar en Fotos',
                     enabled: !_isSaving,
                     onTap: _saveToPhotos,

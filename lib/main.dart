@@ -46,10 +46,9 @@ class _SensorGlassAppState extends State<SensorGlassApp> {
       title: 'Sensor Glass',
       theme: CupertinoThemeData(
         brightness: effectiveBrightness,
-        primaryColor: AppTheme.iosBlue,
-        scaffoldBackgroundColor: isDark
-            ? AppTheme.mapDarkCanvas
-            : AppTheme.mapLightCanvas,
+        primaryColor: AppTheme.accent(isDark),
+        scaffoldBackgroundColor:
+            isDark ? AppTheme.espressoCanvas : AppTheme.sandCanvas,
       ),
       builder: (context, child) => GlassTheme(
         data: GlassThemeData.ios26(brightness: effectiveBrightness),

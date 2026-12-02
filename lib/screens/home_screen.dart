@@ -8,7 +8,7 @@ import '../tabs/map_tab.dart';
 import '../theme/app_theme.dart';
 
 /// Root two-tab navigation shell using iOS 26 Liquid Glass [GlassScaffold]
-/// and floating [GlassTabBar.bottom].
+/// and floating [GlassTabBar.bottom] with Warm Earthy accents.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
@@ -36,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final isMapTab = _selectedIndex == 0;
     final effectiveDark = isMapTab ? widget.isDark : true;
     final glassSettings = AppTheme.glassSettings(effectiveDark);
+    final accent = AppTheme.accent(effectiveDark);
 
     return GlassScaffold(
       edgeToEdge: true,
@@ -43,9 +44,8 @@ class _HomeScreenState extends State<HomeScreen> {
       extendBody: true,
       statusBarStyle:
           effectiveDark ? GlassStatusBarStyle.light : GlassStatusBarStyle.dark,
-      backgroundColor: effectiveDark
-          ? AppTheme.mapDarkCanvas
-          : AppTheme.mapLightCanvas,
+      backgroundColor:
+          effectiveDark ? AppTheme.espressoCanvas : AppTheme.sandCanvas,
       settings: glassSettings,
       body: IndexedStack(
         index: _selectedIndex,
@@ -76,14 +76,12 @@ class _HomeScreenState extends State<HomeScreen> {
         },
         settings: glassSettings,
         indicatorPinchStrength: 0.4,
-        selectedIconColor: AppTheme.iosBlue,
-        selectedLabelColor: AppTheme.iosBlue,
+        selectedIconColor: accent,
+        selectedLabelColor: accent,
         unselectedIconColor: effectiveDark
-            ? const Color(0xFFDCE4F0)
-            : const Color(0xFF334155),
-        unselectedLabelColor: effectiveDark
-            ? const Color(0xFFB0BED0)
-            : const Color(0xFF475569),
+            ? const Color(0xFFDCD3C8)
+            : const Color(0xFF4A3F38),
+        unselectedLabelColor: AppTheme.secondaryText(effectiveDark),
         extraButton: isMapTab
             ? GlassTabBarExtraButton(
                 icon: Icon(
@@ -92,24 +90,24 @@ class _HomeScreenState extends State<HomeScreen> {
                       : CupertinoIcons.location,
                 ),
                 iconColor: _isFollowingUser
-                    ? AppTheme.iosBlue
+                    ? accent
                     : AppTheme.secondaryText(effectiveDark),
                 label: 'Centrar GPS',
                 onTap: () => _mapKey.currentState?.recenter(),
               )
             : null,
-        tabs: const [
+        tabs: [
           GlassTab(
-            icon: Icon(CupertinoIcons.map),
-            activeIcon: Icon(CupertinoIcons.map_fill),
+            icon: const Icon(CupertinoIcons.map),
+            activeIcon: const Icon(CupertinoIcons.map_fill),
             label: 'Mapa',
-            glowColor: AppTheme.iosBlue,
+            glowColor: accent,
           ),
           GlassTab(
-            icon: Icon(CupertinoIcons.camera),
-            activeIcon: Icon(CupertinoIcons.camera_fill),
+            icon: const Icon(CupertinoIcons.camera),
+            activeIcon: const Icon(CupertinoIcons.camera_fill),
             label: 'Cámara',
-            glowColor: AppTheme.iosBlue,
+            glowColor: accent,
           ),
         ],
       ),

@@ -7,5 +7,5 @@ flutter_launcher_icons:
   web:
     generate: true
     image_path: "assets/icon/app_icon.png"
-    background_color: "#061326"
-    theme_color: "#007AFF"
+    background_color: "#14110E"
+    theme_color: "#C2592E"
