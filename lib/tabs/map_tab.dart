@@ -10,8 +10,11 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../theme/app_theme.dart';
 
+enum _GpsUiState { searching, active, warning }
+
 /// Real-time OpenStreetMap + GPS tracking tab styled with Warm Earthy iOS 26
-/// Liquid Glass aesthetics.
+/// Liquid Glass aesthetics. Always displays the interactive map immediately
+/// while acquiring or streaming live GPS coordinates.
 class MapTab extends StatefulWidget {
   const MapTab({
     super.key,
@@ -31,15 +34,42 @@ class MapTab extends StatefulWidget {
 }
 
 class MapTabState extends State<MapTab> {
+  static const LatLng _defaultCenter = LatLng(6.244203, -75.581212);
+
   final MapController _mapController = MapController();
+  final List<Timer> _pendingTimers = [];
   StreamSubscription<Position>? _positionStream;
 
   LatLng? _currentPosition;
   double? _accuracyMeters;
-  String _statusMessage = 'Iniciando ubicación...';
-  bool _isLoading = true;
+  _GpsUiState _gpsState = _GpsUiState.searching;
+  String _statusTitle = 'Buscando señal GPS...';
+  String _statusSubtitle = 'Puedes mover el mapa mientras conecta';
   bool _needsSettingsRedirect = false;
   bool _followUser = true;
+  bool _mapReady = false;
+
+  Future<T> _cancellableTimeout<T>(
+    Future<T> future,
+    Duration duration,
+    T Function() onTimeout,
+  ) {
+    final completer = Completer<T>();
+    final timer = Timer(duration, () {
+      if (!completer.isCompleted) {
+        completer.complete(onTimeout());
+      }
+    });
+    _pendingTimers.add(timer);
+    future.then((value) {
+      timer.cancel();
+      if (!completer.isCompleted) completer.complete(value);
+    }).catchError((Object error, StackTrace stack) {
+      timer.cancel();
+      if (!completer.isCompleted) completer.completeError(error, stack);
+    });
+    return completer.future;
+  }
 
   LatLng? get currentPosition => _currentPosition;
   bool get followUser => _followUser;
@@ -55,42 +85,81 @@ class MapTabState extends State<MapTab> {
     HapticFeedback.mediumImpact();
     setState(() => _followUser = true);
     widget.onFollowChanged?.call(true);
-    if (_currentPosition != null) {
+    if (_currentPosition != null && _mapReady) {
       _mapController.move(_currentPosition!, 17.0);
     } else {
       _initLocationTracking();
     }
   }
 
+  void _applyPosition(Position pos, {required bool isLive}) {
+    if (!mounted) return;
+    final nextLatLng = LatLng(pos.latitude, pos.longitude);
+    setState(() {
+      _currentPosition = nextLatLng;
+      _accuracyMeters = pos.accuracy;
+      if (isLive) {
+        _gpsState = _GpsUiState.active;
+        _needsSettingsRedirect = false;
+        _statusTitle = 'GPS EN VIVO · ±${pos.accuracy.round()} m';
+        _statusSubtitle =
+            '${nextLatLng.latitude.toStringAsFixed(6)}, ${nextLatLng.longitude.toStringAsFixed(6)}';
+      }
+    });
+    widget.onLocationChanged?.call(nextLatLng);
+
+    if (_followUser && _mapReady) {
+      _mapController.move(nextLatLng, 17.0);
+    }
+  }
+
   Future<void> _initLocationTracking() async {
     setState(() {
-      _isLoading = true;
+      _gpsState = _currentPosition == null
+          ? _GpsUiState.searching
+          : _GpsUiState.active;
       _needsSettingsRedirect = false;
-      _statusMessage = 'Verificando permisos de ubicación...';
+      if (_currentPosition == null) {
+        _statusTitle = 'Buscando señal GPS...';
+        _statusSubtitle = 'Verificando permisos de ubicación';
+      }
     });
 
     try {
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      final serviceEnabled = await _cancellableTimeout<bool>(
+        Geolocator.isLocationServiceEnabled(),
+        const Duration(seconds: 4),
+        () => true,
+      );
+      if (!mounted) return;
       if (!serviceEnabled) {
-        if (!mounted) return;
         setState(() {
-          _isLoading = false;
+          _gpsState = _GpsUiState.warning;
           _needsSettingsRedirect = true;
-          _statusMessage =
-              'Los servicios de ubicación están desactivados en el dispositivo.';
+          _statusTitle = 'Ubicación desactivada';
+          _statusSubtitle = 'Activa la ubicación en Ajustes';
         });
         return;
       }
 
-      var permission = await Geolocator.checkPermission();
+      var permission = await _cancellableTimeout<LocationPermission>(
+        Geolocator.checkPermission(),
+        const Duration(seconds: 4),
+        () => LocationPermission.denied,
+      );
+      if (!mounted) return;
       if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
+        permission = await _cancellableTimeout<LocationPermission>(
+          Geolocator.requestPermission(),
+          const Duration(seconds: 12),
+          () => LocationPermission.denied,
+        );
+        if (!mounted) return;
         if (permission == LocationPermission.denied) {
-          if (!mounted) return;
           setState(() {
-            _isLoading = false;
-            _statusMessage =
-                'Permiso de ubicación denegado. Concédelo para mostrar el mapa en vivo.';
+            _gpsState = _GpsUiState.warning;
+            _statusTitle = 'Permiso de ubicación pendiente';
+            _statusSubtitle = 'Toca Reintentar para conceder GPS';
           });
           return;
         }
@@ -99,33 +168,73 @@ class MapTabState extends State<MapTab> {
       if (permission == LocationPermission.deniedForever) {
         if (!mounted) return;
         setState(() {
-          _isLoading = false;
+          _gpsState = _GpsUiState.warning;
           _needsSettingsRedirect = true;
-          _statusMessage =
-              'Permiso de ubicación bloqueado. Actívalo desde Ajustes de iOS.';
+          _statusTitle = 'Ubicación bloqueada';
+          _statusSubtitle = kIsWeb
+              ? 'Permite la ubicación en el ícono junto a la URL'
+              : 'Habilítala desde Ajustes de iOS';
         });
         return;
       }
 
       if (!mounted) return;
-      setState(() => _statusMessage = 'Obteniendo coordenadas GPS...');
+      if (_currentPosition == null) {
+        setState(() => _statusSubtitle = 'Obteniendo coordenadas GPS...');
+      }
 
-      final initialPos = await Geolocator.getCurrentPosition(
-        locationSettings: LocationSettings(
-          accuracy: kIsWeb ? LocationAccuracy.medium : LocationAccuracy.high,
-          timeLimit: const Duration(seconds: 10),
-        ),
-      );
+      // Fast cached position on iOS/Android so the map jumps near the user right away.
+      if (!kIsWeb) {
+        try {
+          final lastKnown = await Geolocator.getLastKnownPosition();
+          if (lastKnown != null && _currentPosition == null) {
+            _applyPosition(lastKnown, isLive: false);
+            if (mounted) {
+              setState(() {
+                _statusTitle = 'Última ubicación · refinando GPS';
+                _statusSubtitle =
+                    '${lastKnown.latitude.toStringAsFixed(6)}, ${lastKnown.longitude.toStringAsFixed(6)}';
+              });
+            }
+          }
+        } catch (_) {}
+      }
 
-      if (!mounted) return;
-      final initialLatLng = LatLng(initialPos.latitude, initialPos.longitude);
-      setState(() {
-        _isLoading = false;
-        _currentPosition = initialLatLng;
-        _accuracyMeters = initialPos.accuracy;
-      });
-      widget.onLocationChanged?.call(initialLatLng);
+      // Attempt quick initial fix without hanging forever if indoors/web.
+      try {
+        final initialPos = await _cancellableTimeout<Position?>(
+          Geolocator.getCurrentPosition(
+            locationSettings: LocationSettings(
+              accuracy: kIsWeb ? LocationAccuracy.medium : LocationAccuracy.high,
+              timeLimit: const Duration(seconds: 8),
+            ),
+          ),
+          const Duration(seconds: 9),
+          () => null,
+        );
+        if (initialPos != null) {
+          _applyPosition(initialPos, isLive: true);
+        } else if (mounted && _currentPosition == null) {
+          setState(() {
+            _gpsState = _GpsUiState.warning;
+            _statusTitle = 'Señal GPS lenta';
+            _statusSubtitle = kIsWeb
+                ? 'Activa Ubicación en Windows/navegador'
+                : 'Esperando señal GPS en segundo plano...';
+          });
+        }
+      } catch (e) {
+        if (mounted && _currentPosition == null) {
+          setState(() {
+            _gpsState = _GpsUiState.warning;
+            _statusTitle = 'Sin señal GPS aún';
+            _statusSubtitle = 'Toca Reintentar o revisa ubicación';
+          });
+        }
+        debugPrint('Error en posición inicial: $e');
+      }
 
+      // Start continuous real-time GPS tracking even if initial fix timed out.
       final streamSettings = LocationSettings(
         accuracy: kIsWeb ? LocationAccuracy.medium : LocationAccuracy.high,
         distanceFilter: kIsWeb ? 0 : 2,
@@ -134,19 +243,7 @@ class MapTabState extends State<MapTab> {
       await _positionStream?.cancel();
       _positionStream =
           Geolocator.getPositionStream(locationSettings: streamSettings).listen(
-        (Position position) {
-          if (!mounted) return;
-          final nextLatLng = LatLng(position.latitude, position.longitude);
-          setState(() {
-            _currentPosition = nextLatLng;
-            _accuracyMeters = position.accuracy;
-          });
-          widget.onLocationChanged?.call(nextLatLng);
-
-          if (_followUser) {
-            _mapController.move(nextLatLng, 17.0);
-          }
-        },
+        (Position position) => _applyPosition(position, isLive: true),
         onError: (Object e) {
           debugPrint('Error en stream GPS: $e');
         },
@@ -154,14 +251,20 @@ class MapTabState extends State<MapTab> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _isLoading = false;
-        _statusMessage = 'No se pudo obtener la ubicación ($e).';
+        _gpsState = _GpsUiState.warning;
+        _statusTitle = 'GPS no disponible';
+        _statusSubtitle = 'Toca Reintentar para volver a intentar';
       });
+      debugPrint('Error iniciando geolocalización: $e');
     }
   }
 
   @override
   void dispose() {
+    for (final timer in _pendingTimers) {
+      timer.cancel();
+    }
+    _pendingTimers.clear();
     _positionStream?.cancel();
     _mapController.dispose();
     super.dispose();
@@ -176,142 +279,19 @@ class MapTabState extends State<MapTab> {
     final accent = AppTheme.accent(isDark);
     final gpsLive = AppTheme.gpsLive(isDark);
 
-    if (_currentPosition == null) {
-      return Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: isDark
-                ? const [Color(0xFF1F1915), Color(0xFF100D0B)]
-                : const [Color(0xFFF6F1E8), Color(0xFFE9E0D3)],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: AdaptiveLiquidGlassLayer(
-                settings: glassSettings,
-                child: GlassContainer.card(
-                  shape: const LiquidRoundedSuperellipse(borderRadius: 30),
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_isLoading)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: GlassProgressIndicator.circular(
-                            size: 36,
-                            strokeWidth: 3,
-                            color: accent,
-                          ),
-                        )
-                      else
-                        Container(
-                          width: 56,
-                          height: 56,
-                          margin: const EdgeInsets.only(bottom: 14),
-                          decoration: BoxDecoration(
-                            color: accent.withValues(alpha: 0.14),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            CupertinoIcons.location_slash_fill,
-                            size: 26,
-                            color: accent,
-                          ),
-                        ),
-                      Text(
-                        _isLoading ? 'Localizando...' : 'Ubicación requerida',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: primaryText,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _statusMessage,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.4,
-                          color: secondaryText,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        alignment: WrapAlignment.center,
-                        children: [
-                          if (_needsSettingsRedirect && !kIsWeb)
-                            GlassButton.custom(
-                              height: 46,
-                              shape: const LiquidRoundedSuperellipse(
-                                borderRadius: 23,
-                              ),
-                              style: GlassButtonStyle.filled,
-                              label: 'Abrir Ajustes',
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                Geolocator.openAppSettings();
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 18,
-                                ),
-                                child: Text(
-                                  'Abrir Ajustes',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: primaryText,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          GlassButton.custom(
-                            height: 46,
-                            shape: const LiquidRoundedSuperellipse(
-                              borderRadius: 23,
-                            ),
-                            style: GlassButtonStyle.prominent,
-                            tintColor: accent,
-                            label: 'Reintentar',
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              _initLocationTracking();
-                            },
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 22),
-                              child: Text(
-                                'Reintentar',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: CupertinoColors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
+    final initialCenter = _currentPosition ?? _defaultCenter;
+    final initialZoom = _currentPosition != null ? 17.0 : 14.5;
 
-    final accuracyText = _accuracyMeters != null
+    final accuracySuffix = _accuracyMeters != null
         ? '±${_accuracyMeters!.round()} m'
-        : 'Alta precisión';
+        : 'Conectando';
+    final displayTitle = _gpsState == _GpsUiState.active && _currentPosition != null
+        ? 'GPS EN VIVO · $accuracySuffix'
+        : _statusTitle;
+    final displaySubtitle = _currentPosition != null && _gpsState == _GpsUiState.active
+        ? '${_currentPosition!.latitude.toStringAsFixed(6)}, '
+            '${_currentPosition!.longitude.toStringAsFixed(6)}'
+        : _statusSubtitle;
 
     return Stack(
       fit: StackFit.expand,
@@ -328,8 +308,14 @@ class MapTabState extends State<MapTab> {
             child: FlutterMap(
               mapController: _mapController,
               options: MapOptions(
-                initialCenter: _currentPosition!,
-                initialZoom: 17.0,
+                initialCenter: initialCenter,
+                initialZoom: initialZoom,
+                onMapReady: () {
+                  _mapReady = true;
+                  if (_currentPosition != null && _followUser) {
+                    _mapController.move(_currentPosition!, 17.0);
+                  }
+                },
                 onPositionChanged: (position, hasGesture) {
                   if (hasGesture && _followUser) {
                     setState(() => _followUser = false);
@@ -340,19 +326,23 @@ class MapTabState extends State<MapTab> {
               children: [
                 TileLayer(
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  fallbackUrl:
+                      'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.gabrielmesa.actfluttersensor',
+                  tileProvider: NetworkTileProvider(silenceExceptions: true),
                   tileBuilder: isDark ? darkModeTileBuilder : null,
                 ),
-                MarkerLayer(
-                  markers: [
-                    Marker(
-                      point: _currentPosition!,
-                      width: 68,
-                      height: 68,
-                      child: _EarthLocationBeacon(accentColor: accent),
-                    ),
-                  ],
-                ),
+                if (_currentPosition != null)
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: _currentPosition!,
+                        width: 68,
+                        height: 68,
+                        child: _EarthLocationBeacon(accentColor: accent),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -367,104 +357,181 @@ class MapTabState extends State<MapTab> {
               padding: const EdgeInsets.only(top: 8),
               child: AdaptiveLiquidGlassLayer(
                 settings: glassSettings,
-                child: Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: GlassContainer(
-                        shape: const LiquidRoundedSuperellipse(
-                          borderRadius: 28,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: accent.withValues(alpha: 0.16),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                CupertinoIcons.location_fill,
-                                size: 17,
-                                color: accent,
-                              ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: GlassContainer(
+                            shape: const LiquidRoundedSuperellipse(
+                              borderRadius: 28,
                             ),
-                            const SizedBox(width: 11),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Container(
-                                        width: 7,
-                                        height: 7,
-                                        decoration: BoxDecoration(
-                                          color: gpsLive,
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Flexible(
-                                        child: Text(
-                                          'GPS EN VIVO · $accuracyText',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            letterSpacing: 0.2,
-                                            color: secondaryText,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: accent.withValues(alpha: 0.16),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: _gpsState == _GpsUiState.searching
+                                      ? Padding(
+                                          padding: const EdgeInsets.all(8),
+                                          child: CupertinoActivityIndicator(
+                                            radius: 8,
+                                            color: accent,
                                           ),
+                                        )
+                                      : Icon(
+                                          _gpsState == _GpsUiState.warning
+                                              ? CupertinoIcons.location_slash_fill
+                                              : CupertinoIcons.location_fill,
+                                          size: 17,
+                                          color: accent,
+                                        ),
+                                ),
+                                const SizedBox(width: 11),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Container(
+                                            width: 7,
+                                            height: 7,
+                                            decoration: BoxDecoration(
+                                              color: _gpsState == _GpsUiState.active
+                                                  ? gpsLive
+                                                  : accent,
+                                              shape: BoxShape.circle,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Flexible(
+                                            child: Text(
+                                              displayTitle,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                letterSpacing: 0.2,
+                                                color: secondaryText,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        displaySubtitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: primaryText,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
                                         ),
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '${_currentPosition!.latitude.toStringAsFixed(6)}, '
-                                    '${_currentPosition!.longitude.toStringAsFixed(6)}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: primaryText,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        GlassIconButton(
+                          icon: Icon(
+                            isDark
+                                ? CupertinoIcons.sun_max_fill
+                                : CupertinoIcons.moon_stars_fill,
+                            color: primaryText,
+                          ),
+                          size: 52,
+                          iconSize: 21,
+                          semanticLabel: isDark
+                              ? 'Cambiar a mapa claro'
+                              : 'Cambiar a mapa oscuro',
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            widget.onToggleTheme();
+                          },
+                        ),
+                      ],
+                    ),
+                    if (_gpsState == _GpsUiState.warning) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (_needsSettingsRedirect && !kIsWeb) ...[
+                            GlassButton.custom(
+                              height: 40,
+                              shape: const LiquidRoundedSuperellipse(
+                                borderRadius: 20,
+                              ),
+                              style: GlassButtonStyle.filled,
+                              label: 'Ajustes',
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                Geolocator.openAppSettings();
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                child: Text(
+                                  'Ajustes',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: primaryText,
                                   ),
-                                ],
+                                ),
                               ),
                             ),
+                            const SizedBox(width: 8),
                           ],
-                        ),
+                          GlassButton.custom(
+                            height: 40,
+                            shape: const LiquidRoundedSuperellipse(
+                              borderRadius: 20,
+                            ),
+                            style: GlassButtonStyle.prominent,
+                            tintColor: accent,
+                            label: 'Reintentar GPS',
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              _initLocationTracking();
+                            },
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 16),
+                              child: Text(
+                                'Reintentar GPS',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: CupertinoColors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    GlassIconButton(
-                      icon: Icon(
-                        isDark
-                            ? CupertinoIcons.sun_max_fill
-                            : CupertinoIcons.moon_stars_fill,
-                        color: primaryText,
-                      ),
-                      size: 52,
-                      iconSize: 21,
-                      semanticLabel: isDark
-                          ? 'Cambiar a mapa claro'
-                          : 'Cambiar a mapa oscuro',
-                      onPressed: () {
-                        HapticFeedback.selectionClick();
-                        widget.onToggleTheme();
-                      },
-                    ),
+                    ],
                   ],
                 ),
               ),
